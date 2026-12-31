@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { tutors } from '@/data/tutors';
 import React, { useState } from 'react';
 import {
   BookOpen,
@@ -33,6 +35,8 @@ export function AcademicAssistDashboard({
   onCreateRequest,
   onAcceptTutor,
 }: AcademicAssistDashboardProps) {
+  const [filter,setFilter]=useState('');
+  const matches=tutors.filter(t=>!filter || t.subject===filter);
   const [showForm, setShowForm] = useState(false);
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');
@@ -77,7 +81,7 @@ export function AcademicAssistDashboard({
               {showForm ? 'Close Form' : 'Request Help'}
             </button>
             <button
-              onClick={() => setShowForm(false)}
+              onClick={() => {setShowForm(false);document.getElementById('help-requests')?.scrollIntoView({block:'center'});}}
               className="rounded-full border border-[#E6E2D8] bg-white px-5 py-2 text-xs font-semibold text-[#18221E] hover:bg-slate-50"
             >
               Offer Help
@@ -95,9 +99,12 @@ export function AcademicAssistDashboard({
           {POPULAR_SUBJECTS.map((subj) => {
             const Icon = subj.icon;
             return (
-              <div
+              <button
+                type="button"
+                aria-pressed={filter===subj.name}
+                onClick={()=>setFilter(filter===subj.name?'':subj.name)}
                 key={subj.name}
-                className="flex flex-col items-center justify-center rounded-2xl border border-[#E6E2D8] bg-white p-4 text-center shadow-xs"
+                className="flex cursor-pointer flex-col items-center justify-center aria-pressed:ring-2 aria-pressed:ring-[#286B56] aria-pressed:bg-emerald-50 rounded-2xl border border-[#E6E2D8] bg-white p-4 text-center shadow-xs"
               >
                 <div
                   className={`flex h-10 w-10 items-center justify-center rounded-xl ${subj.color}`}
@@ -107,7 +114,7 @@ export function AcademicAssistDashboard({
                 <p className="mt-2 text-xs font-bold text-[#18221E]">
                   {subj.name}
                 </p>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -175,6 +182,26 @@ export function AcademicAssistDashboard({
         </form>
       )}
 
+      <section className="space-y-4">
+        <div className="flex justify-between gap-3">
+          <h3 aria-live="polite" className="font-bold">{filter || 'All'} tutors ({matches.length})</h3>
+          {filter && <button className="text-sm font-semibold underline" onClick={()=>setFilter('')}>All subjects</button>}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {matches.map(t=><article key={t.id} className="rounded-2xl border border-[#E6E2D8] bg-white p-5 shadow-xs">
+            <div className="flex justify-between text-xs font-semibold text-[#285645]"><span>{t.subject}</span><span>★ {t.rating}</span></div>
+            <h4 className="mt-3 text-lg font-bold">{t.name}</h4>
+            <p className="text-sm">{t.title}</p>
+            <p className="mt-2 text-xs text-[#5D6B65]">{t.schedule} IST · {t.duration} min · {t.languages}</p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-sm font-semibold">
+              ₹{t.rate} / session
+              <Link href={'/tutors/'+t.id} aria-label={'More details about '+t.name}
+                className="rounded-full bg-[#0F352B] px-4 py-2 text-xs text-white">More details ↗</Link>
+            </div>
+          </article>)}
+        </div>
+      </section>
+      <h3 id="help-requests" className="font-bold">Student help requests</h3>
       <div className="grid gap-4 md:grid-cols-2">
         {requests.map((req) => (
           <div
@@ -207,7 +234,7 @@ export function AcademicAssistDashboard({
                 <p className="font-bold text-[#18221E]">{req.budget}</p>
               </div>
 
-              {req.status === 'open' ? (
+              {req.status === 'open' && req.requesterName === studentName+' (Student)' ? <span>Your request</span> : req.status === 'open' ? (
                 <button
                   onClick={() => onAcceptTutor(req.id)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#0F352B] px-4 py-2 font-semibold text-white hover:bg-[#17483B]"

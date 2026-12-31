@@ -1,9 +1,9 @@
 'use client';
 
+import { ActivityBell, Services } from './Offers';
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  Bell,
   Briefcase,
   CheckCircle2,
   ClipboardList,
@@ -18,31 +18,71 @@ import {
 import {
   Opportunity,
   StudentProfile,
-  StudentService,
 } from '@/types/workbridge';
 import {
   calculateWorkFit,
   StructuredTaskDraft,
-  structureTaskWithAI,
+  structureTask,
 } from '@/lib/workfit';
 
 type EmployerTab = 'dashboard' | 'post' | 'talent' | 'projects';
 
+import type { Applicant, Decision } from '@/types/workbridge';
+import { StatusBadge } from './ApplicationStatus';
+
+type Review = (application:Applicant,status:Decision)=>Promise<boolean>;
+
+function ReviewCard({item,decide}:{item:Applicant;decide:Review}) {
+  const [choice,setChoice]=useState<Decision|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [failed,setFailed]=useState(false);
+  async function confirm(){
+    if(!choice || busy) return;
+    setBusy(true);
+    const ok=await decide(item,choice);
+    setFailed(!ok);
+    setChoice(null);
+    setBusy(false);
+  }
+  return <article className="rounded-xl border border-stone-200 bg-white p-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong>{item.name}</strong><StatusBadge status={item.status}/>
+    </div>
+    <p className="mt-1 text-xs text-stone-600">{item.college}</p>
+    <p className="mt-2 font-medium">{item.title}</p>
+    {item.status==='pending' && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+      {choice ? <>
+        <p className="w-full">{choice==='approved'?'Approve':'Reject'} this application? This decision is final.</p>
+        <button disabled={busy} onClick={confirm} className="rounded-full bg-[#0F352B] px-4 py-2 text-white">{busy?'Saving…':'Confirm'}</button>
+        <button disabled={busy} onClick={()=>setChoice(null)}>Cancel</button>
+      </> : <>
+        <button onClick={()=>setChoice('approved')} className="rounded-full bg-[#0F352B] px-4 py-2 text-white">Approve</button>
+        <button onClick={()=>setChoice('rejected')} className="rounded-full border border-rose-200 px-4 py-2 text-rose-800">Reject</button>
+      </>}
+      {failed && <p role="alert">Could not save. Check the current status and retry.</p>}
+    </div>}
+  </article>;
+}
+
 interface EmployerDashboardProps {
+  activity:Omit<React.ComponentProps<typeof ActivityBell>,"updates"|"showApplications">;
+  onDecision:Review;
+  organization?:string;
+  applicants?:Applicant[];
   opportunities: Opportunity[];
   candidates: StudentProfile[];
-  services: StudentService[];
   onPublishOpportunity: (
     opp: Omit<Opportunity, 'id' | 'status' | 'paymentStatus'>
-  ) => void;
+  ) => Promise<boolean>;
   onConfirmCompletion: (oppId: string) => void;
   onSwitchRole: (role: 'landing' | 'student' | 'employer' | 'academic') => void;
 }
 
 export function EmployerDashboard({
+  activity,
+  organization, applicants, onDecision,
   opportunities,
   candidates,
-  services,
   onPublishOpportunity,
   onConfirmCompletion,
   onSwitchRole,
@@ -50,38 +90,44 @@ export function EmployerDashboard({
   const [tab, setTab] = useState<EmployerTab>('dashboard');
   const [informalPrompt, setInformalPrompt] = useState('');
   const [draft, setDraft] = useState<StructuredTaskDraft | null>(null);
-  const [employerName, setEmployerName] = useState('Acme Co.');
+  const [employerName, setEmployerName] = useState(organization || 'Acme Co.');
   const [publishedBanner, setPublishedBanner] = useState(false);
 
   const handleStructure = () => {
     if (!informalPrompt.trim()) return;
-    setDraft(structureTaskWithAI(informalPrompt));
+    setDraft(structureTask(informalPrompt));
     setPublishedBanner(false);
   };
 
-  const handlePublish = () => {
+  const [posting,setPosting]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const handlePublish = async () => {
     if (!draft) return;
-    onPublishOpportunity({
+    setPosting(true);
+    const ok=await onPublishOpportunity({
       title: draft.title,
       category: draft.category,
-      employerName: employerName.trim() || 'Acme Co.',
-      employerVerified: true,
+      employerName: employerName.trim() || organization || 'Acme Co.',
+      employerVerified: !organization,
       description: informalPrompt.trim(),
-      skills: draft.skills,
+      skills: draft.skills.map(s=>s.trim()).filter(Boolean),
       compensation: draft.compensation,
       duration: draft.duration,
       estimatedHours: draft.estimatedHours,
       deadline: draft.deadline,
-      workMode: 'Remote',
-      location: 'Remote',
-      availableDaysNeeded: ['Sat'],
-      deliverables: draft.deliverables.map((text, idx) => ({
+      workMode: draft.workMode,
+      location: draft.location,
+      availableDaysNeeded: draft.days,
+      deliverables: draft.deliverables.filter(d=>d.trim()).map((text, idx) => ({
         id: `del-${Date.now()}-${idx}`,
         text,
         completed: false,
       })),
-      aiStructured: true,
+      aiStructured: false,
     });
+    setPosting(false);
+    setFailed(!ok);
+    if(!ok) return;
     setDraft(null);
     setInformalPrompt('');
     setPublishedBanner(true);
@@ -115,7 +161,7 @@ export function EmployerDashboard({
             {[
               { id: 'dashboard', label: 'Dashboard', icon: Briefcase },
               { id: 'post', label: 'Post Work', icon: PlusCircle },
-              { id: 'talent', label: 'Find Talent', icon: Search },
+              { id: 'talent', label: applicants?'Applications':'Find Talent', icon: Search },
               {
                 id: 'projects',
                 label: `My Projects (${opportunities.length})`,
@@ -169,9 +215,7 @@ export function EmployerDashboard({
             >
               <Plus className="h-3.5 w-3.5" /> Post a New Project
             </button>
-            <button className="rounded-full border border-[#E6E2D8] bg-white p-2 text-[#4A5952]">
-              <Bell className="h-4 w-4" />
-            </button>
+            <ActivityBell {...activity} updates={(applicants||[]).filter(a=>a.status==='pending').map(a=>a.name+' applied for '+a.title)} showApplications={()=>setTab('talent')}/>
           </div>
         </div>
 
@@ -198,10 +242,10 @@ export function EmployerDashboard({
               <div className="rounded-2xl border border-[#E6E2D8] bg-white p-5 shadow-xs">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#6C7A73]">
                   <Users className="h-4 w-4 text-[#0F352B]" />
-                  <span>Matched Candidates</span>
+                  <span>{applicants?'Applications':'Matched Candidates'}</span>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-[#18221E]">
-                  {candidates.length * 4}
+                  {applicants ? applicants.length : candidates.length * 4}
                 </p>
               </div>
               <div className="rounded-2xl border border-[#E6E2D8] bg-white p-5 shadow-xs">
@@ -209,7 +253,7 @@ export function EmployerDashboard({
                   <Wallet className="h-4 w-4 text-[#0F352B]" />
                   <span>Total Escrowed</span>
                 </div>
-                <p className="mt-2 text-2xl font-bold text-[#18221E]">₹8,500</p>
+                <p className="mt-2 text-2xl font-bold text-[#18221E]">{organization ? '₹0' : '₹8,500'}</p>
               </div>
             </div>
 
@@ -227,6 +271,8 @@ export function EmployerDashboard({
                   </button>
                 </div>
                 <div className="space-y-3">
+                  {applicants && !applicants.length && <p className="text-sm">No applications yet.</p>}
+                  {applicants?.slice(0,3).map(a=><ReviewCard key={a.listingId+a.applicantId} item={a} decide={onDecision}/>)}
                   {candidates.slice(0, 2).map((cand) => (
                     <div
                       key={cand.id}
@@ -265,7 +311,7 @@ export function EmployerDashboard({
                     Find the right talent, faster.
                   </h3>
                   <p className="mt-1 text-xs text-[#3B5E4F]">
-                    Use AI Task Structuring to turn a 1-line idea into a
+                    Use Task structuring to turn a 1-line idea into a
                     complete project brief.
                   </p>
                 </div>
@@ -273,7 +319,7 @@ export function EmployerDashboard({
                   onClick={() => setTab('post')}
                   className="mt-4 inline-flex items-center gap-1.5 self-start rounded-full bg-[#0F352B] px-4 py-2 text-xs font-semibold text-white"
                 >
-                  Try AI Structuring <ArrowRight className="h-3.5 w-3.5" />
+                  Draft a brief <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
@@ -287,11 +333,11 @@ export function EmployerDashboard({
               <div>
                 <h2 className="flex items-center gap-2 text-lg font-bold text-[#18221E]">
                   <Sparkles className="h-5 w-5 text-[#0F352B]" />
-                  AI Task Structuring
+                  Task structuring
                 </h2>
                 <p className="mt-1 text-xs text-[#5D6B65]">
-                  Describe what you need in plain language. WorkBridge AI
-                  converts it into a clear assignment brief.
+                  Describe what you need in plain language. A local template
+                  suggests terms. Check the price, schedule and scope before publishing.
                 </p>
               </div>
 
@@ -301,7 +347,7 @@ export function EmployerDashboard({
                 </label>
                 <input
                   type="text"
-                  value={employerName}
+                  value={employerName} readOnly={!!organization}
                   onChange={(e) => setEmployerName(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-[#E6E2D8] px-3 py-2 text-sm"
                 />
@@ -314,11 +360,12 @@ export function EmployerDashboard({
                   </label>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setDraft(null);
                       setInformalPrompt(
                         "I need someone who can manage my shop's Excel records for five days."
-                      )
-                    }
+                      );
+                    }}
                     className="text-xs font-semibold text-[#0F352B] hover:underline"
                   >
                     Try Demo Prompt
@@ -328,7 +375,7 @@ export function EmployerDashboard({
                   rows={4}
                   placeholder='e.g., "I need someone who can manage my shop Excel records for five days."'
                   value={informalPrompt}
-                  onChange={(e) => setInformalPrompt(e.target.value)}
+                  onChange={(e) => {setInformalPrompt(e.target.value);setDraft(null);}}
                   className="mt-1 w-full rounded-xl border border-[#E6E2D8] p-3 text-sm focus:border-[#0F352B] focus:outline-none"
                 />
               </div>
@@ -338,9 +385,10 @@ export function EmployerDashboard({
                 disabled={!informalPrompt.trim()}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F352B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#17483B] disabled:bg-slate-300"
               >
-                <Sparkles className="h-4 w-4" /> Structure Task with AI
+                <Sparkles className="h-4 w-4" /> Draft assignment
               </button>
 
+              {failed && <p role="alert">Could not publish. Check the fields and try again.</p>}
               {publishedBanner && (
                 <div className="rounded-xl border border-[#CBE6D6] bg-[#EBF7F0] p-3 text-xs font-medium text-[#0F5132]">
                   Task published! Students can now see it with their WorkFit
@@ -354,7 +402,7 @@ export function EmployerDashboard({
                 <div className="flex h-full flex-col items-center justify-center py-12 text-center text-[#8C9892]">
                   <Sparkles className="h-10 w-10 text-[#C8C2B6]" />
                   <p className="mt-2 text-sm font-medium text-[#5D6B65]">
-                    AI-generated draft will appear here
+                    Your draft will appear here
                   </p>
                   <p className="text-xs">
                     Employer approval is required before publishing.
@@ -364,26 +412,28 @@ export function EmployerDashboard({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="rounded-full bg-[#DDF2E6] px-2.5 py-0.5 text-xs font-bold text-[#0F5132]">
-                      AI-Generated Draft – Approval Required
+                      Suggested terms · Review before publishing
                     </span>
                     <span className="text-xs text-[#6C7A73]">
-                      {draft.category}
+                      <select aria-label="Category" className="max-w-40" value={draft.category} onChange={e=>setDraft({...draft,category:e.target.value as StructuredTaskDraft['category']})}>
+                      {['Part-Time & Flexible Jobs','One-Time Tasks & Freelance Work','Startup & Company Projects','Academic Assist'].map(c=><option key={c}>{c}</option>)}
+                    </select>
                     </span>
                   </div>
 
                   <input
                     type="text"
-                    value={draft.title}
+                    aria-label="Title" placeholder="Title" value={draft.title}
                     onChange={(e) =>
                       setDraft({ ...draft, title: e.target.value })
                     }
                     className="w-full rounded-xl border border-[#E6E2D8] px-3 py-2 text-sm font-bold text-[#18221E]"
                   />
 
-                  <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="grid gap-2 text-xs sm:grid-cols-3 [&_input]:min-w-0">
                     <input
                       type="text"
-                      value={draft.duration}
+                      aria-label="Duration" placeholder="Duration" value={draft.duration}
                       onChange={(e) =>
                         setDraft({ ...draft, duration: e.target.value })
                       }
@@ -391,7 +441,7 @@ export function EmployerDashboard({
                     />
                     <input
                       type="text"
-                      value={draft.compensation}
+                      aria-label="Compensation" placeholder="Compensation" value={draft.compensation}
                       onChange={(e) =>
                         setDraft({ ...draft, compensation: e.target.value })
                       }
@@ -399,7 +449,7 @@ export function EmployerDashboard({
                     />
                     <input
                       type="text"
-                      value={draft.deadline}
+                      aria-label="Deadline" placeholder="Deadline" value={draft.deadline}
                       onChange={(e) =>
                         setDraft({ ...draft, deadline: e.target.value })
                       }
@@ -407,19 +457,22 @@ export function EmployerDashboard({
                     />
                   </div>
 
-                  <div>
-                    <p className="text-xs font-semibold text-[#6C7A73]">
-                      Deliverables
-                    </p>
-                    <ul className="mt-1 list-disc pl-5 text-xs text-[#3B4742] space-y-1">
-                      {draft.deliverables.map((d, i) => (
-                        <li key={i}>{d}</li>
-                      ))}
-                    </ul>
+                  <div className="grid gap-3 text-xs sm:grid-cols-2 [&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:border-stone-200 [&_input]:p-2">
+                    <label>Estimated hours<input type="number" min={1} max={10000} value={draft.estimatedHours||''} onChange={e=>setDraft({...draft,estimatedHours:Number(e.target.value)})}/></label>
+                    <label>Work mode<select className="block w-full rounded-xl border border-stone-200 p-2" value={draft.workMode} onChange={e=>setDraft({...draft,workMode:e.target.value as StructuredTaskDraft['workMode'],location:e.target.value==='Remote'?'Remote':''})}>
+                      {['Remote','Hybrid','On-Site'].map(m=><option key={m}>{m}</option>)}</select></label>
+                    {draft.workMode!=='Remote'&&<label>Location<input value={draft.location} onChange={e=>setDraft({...draft,location:e.target.value})}/></label>}
+                    <label className="sm:col-span-2">Skills, separated by commas<input value={draft.skills.join(',')} onChange={e=>setDraft({...draft,skills:e.target.value.split(',')})}/></label>
+                    <fieldset className="sm:col-span-2"><legend>Required days · Leave empty for flexible work</legend>
+                      <div className="mt-2 flex flex-wrap gap-1">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=><button key={d} aria-pressed={draft.days.includes(d)}
+                        className="rounded-full bg-stone-100 px-2 py-1 aria-pressed:bg-emerald-900 aria-pressed:text-white"
+                        onClick={()=>setDraft({...draft,days:draft.days.includes(d)?draft.days.filter(day=>day!==d):[...draft.days,d]})}>{d}</button>)}</div>
+                    </fieldset>
+                    <label className="sm:col-span-2">Deliverables, one per line<textarea rows={4} className="block w-full rounded-xl border border-stone-200 p-2" value={draft.deliverables.join('\n')} onChange={e=>setDraft({...draft,deliverables:e.target.value.split('\n')})}/></label>
                   </div>
 
                   <button
-                    onClick={handlePublish}
+                    onClick={handlePublish} disabled={posting||!draft.location.trim()||draft.estimatedHours<1||!draft.deliverables.some(d=>d.trim())||!draft.skills.some(d=>d.trim())}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F352B] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#17483B]"
                   >
                     <CheckCircle2 className="h-4 w-4" /> Approve & Publish
@@ -435,9 +488,11 @@ export function EmployerDashboard({
         {tab === 'talent' && (
           <div className="space-y-6">
             <h2 className="text-lg font-bold text-[#18221E]">
-              WorkFit Candidate Recommendations
+              {applicants?'Applications for your listings':'WorkFit Candidate Recommendations'}
             </h2>
             <div className="grid gap-4 md:grid-cols-3">
+              {applicants && !applicants.length && <p className="text-sm">No applications yet.</p>}
+              {applicants?.map(a=><ReviewCard key={a.listingId+a.applicantId} item={a} decide={onDecision}/>)}
               {candidates.map((cand) => {
                 const fit = referenceOpp
                   ? calculateWorkFit(cand, referenceOpp)
@@ -476,33 +531,7 @@ export function EmployerDashboard({
               })}
             </div>
 
-            <div className="border-t border-[#E6E2D8] pt-6">
-              <h3 className="text-base font-bold text-[#18221E]">
-                Student-Offered Services (Two-Way Marketplace)
-              </h3>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                {services.map((srv) => (
-                  <div
-                    key={srv.id}
-                    className="rounded-2xl border border-[#E6E2D8] bg-white p-4 shadow-xs"
-                  >
-                    <p className="text-xs font-semibold text-[#0F352B]">
-                      {srv.studentName}
-                    </p>
-                    <h4 className="mt-0.5 font-bold text-[#18221E]">
-                      {srv.title}
-                    </h4>
-                    <p className="mt-1 text-xs text-[#5D6B65]">
-                      {srv.description}
-                    </p>
-                    <div className="mt-2 flex items-center justify-between text-xs font-semibold text-[#18221E]">
-                      <span>{srv.pricing}</span>
-                      <span>{srv.deliveryTime}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <Services category="All" search=""/>
           </div>
         )}
 

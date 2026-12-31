@@ -1,6 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import Link from 'next/link';
+import type { Applicant, Decision } from '@/types/workbridge';
+import { useRouter } from 'next/navigation';
+import { demoLogin,marketRequest,api, asStudent, dashboardFor, getAccountClient, type Profile } from '@/lib/account';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -18,9 +22,7 @@ import {
   INITIAL_HACKATHONS,
   INITIAL_OPPORTUNITIES,
   INITIAL_PASSPORT,
-  INITIAL_SERVICES,
   INITIAL_STUDENT,
-  INITIAL_VOLUNTEER_EVENTS,
 } from '@/data/mockData';
 import {
   AcademicRequest,
@@ -28,37 +30,198 @@ import {
   Opportunity,
   SkillPassportEntry,
   StudentProfile,
-  StudentService,
-  TechEventVolunteer,
 } from '@/types/workbridge';
 import { StudentDashboard } from '@/components/StudentDashboard';
+import { OffersProvider, Requests, ServiceDirectory } from '@/components/Offers';
+import { WorkBoard,passportFor,type Job } from '@/components/WorkBoard';
+import { Bookings } from '@/components/Bookings';
+import { CommunityEvents } from '@/components/CommunityEvents';
 import { EmployerDashboard } from '@/components/EmployerDashboard';
 import { AcademicAssistDashboard } from '@/components/AcademicAssistDashboard';
 import { EventsHackathonsDashboard } from '@/components/EventsHackathonsDashboard';
 
-type AppView = 'landing' | 'student' | 'employer' | 'academic' | 'events';
+type AppView = 'services' | 'requests' | 'work' | 'landing' | 'student' | 'employer' | 'academic' | 'events';
+
+type Member = { id:string; profile:Profile; email:string };
 
 export default function HomePage() {
-  const [view, setView] = useState<AppView>('landing');
-  const [student, setStudent] = useState<StudentProfile>({
-    ...INITIAL_STUDENT,
-    name: 'Triveni',
-  });
+  const [member,setMember] = useState<Member|null>();
+  const [failed,setFailed] = useState(false);
+  useEffect(()=>{
+    let active=true;
+    let unsubscribe:(()=>void)|undefined;
+    let request:AbortController|undefined;
+    let lastUser:string|undefined;
+    const demo=demoLogin();
+    if(demo){
+      marketRequest('/me').then(profile=>{
+        if(active) setMember({id:demo.id,email:demo.email,profile});
+      }).catch(()=>{if(active)setFailed(true);});
+      return ()=>{active=false;};
+    }
+    getAccountClient().then(({client})=>{
+      if(!active) return;
+      const {data}=client.auth.onAuthStateChange((event,session)=>{
+        if(!active) return;
+        if(!session) {
+          request?.abort();
+          lastUser=undefined;
+          setFailed(false);
+          setMember(null);
+          return;
+        }
+        if(session.user.id===lastUser && event!=='TOKEN_REFRESHED') return;
+        if(lastUser!==session.user.id) setMember(undefined);
+        lastUser=session.user.id;
+        request?.abort();
+        const controller=new AbortController();
+        request=controller;
+        fetch(api+'/me',{cache:'no-store',headers:{Authorization:'Bearer '+session.access_token},
+          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])})
+          .then(async response=>{
+            if(!response.ok) throw Error();
+            const profile:Profile|null=await response.json();
+            if(controller.signal.aborted) return;
+            if(!profile) {window.location.replace('/account?edit=1');return;}
+            setFailed(false);
+            setMember({id:session.user.id,email:session.user.email || '',profile});
+          }).catch(()=>{if(!controller.signal.aborted) setFailed(true);});
+      });
+      unsubscribe=()=>data.subscription.unsubscribe();
+    }).catch(()=>{if(active) setFailed(true);});
+    return ()=>{active=false;request?.abort();unsubscribe?.();};
+  },[]);
+  if(failed || member===undefined) return <main className="min-h-screen bg-[#F5F2EB] p-12 text-center text-[#0F352B]">
+    <h1 className="mb-4 text-xl font-bold">WorkBridge</h1>
+    {failed ? <><p>We couldn’t load your account.</p>
+      <button className="mr-4 underline" onClick={()=>window.location.reload()}>Retry</button>
+      <Link href="/account?edit=1" className="underline">Account settings</Link></> :
+      <p role="status">Loading your workspace…</p>}
+  </main>;
+  return <OffersProvider key={member?.id || 'guest'} roles={member?.profile.roles||[]}>
+    <Workspace member={member}/>
+  </OffersProvider>;
+}
+
+function MemberMenu({member,home}:{member:Member;home:()=>void}) {
+  const [error,setError]=useState(false);
+  const name=member.profile.display_name;
+  return <details className="relative" onBlur={e=>{
+    if(!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open=false;
+  }} onKeyDown={e=>{if(e.key==='Escape') e.currentTarget.open=false;}}>
+    <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-[#0F352B] text-xs text-white">
+        {name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}
+      </span>
+      <span className="max-w-32 truncate">{name}</span> ▾
+    </summary>
+    <div className="absolute right-0 z-50 mt-3 grid w-64 gap-3 rounded-2xl border border-[#E6E2D8] bg-white p-5 text-sm shadow-lg">
+      <span className="break-all text-xs text-[#5D6B65]">{member.email}</span>
+      <button className="text-left font-semibold" onClick={e=>{e.currentTarget.closest('details')?.removeAttribute('open');home();}}>My dashboard</button>
+      {demoLogin()?<Link href="/demo">Switch demo account</Link>:<Link href="/account?edit=1">Edit profile</Link>}
+      <button className="text-left text-red-800" onClick={async()=>{
+        if(demoLogin()){
+          try {await marketRequest('/demo/logout',{method:'POST'});}
+          finally {sessionStorage.removeItem('workbridge-demo');location.replace('/demo');}
+          return;
+        }
+        try {const {client}=await getAccountClient(); const result=await client.auth.signOut({scope:'local'});
+          if(result.error) setError(true);
+        } catch {setError(true);}
+      }}>Sign out</button>
+      {error && <p role="alert">Could not sign out. Please retry.</p>}
+    </div>
+  </details>;
+}
+
+function Workspace({member}:{member:Member|null}) {
+  const router = useRouter();
+  const [dashboardVisit, setDashboardVisit] = useState(0);
+  const home = member ? dashboardFor(member.profile.roles) : 'landing';
+  const canHire = !member || member.profile.roles.includes('employer');
+  const canApply = !member || member.profile.roles.some(role=>role==='student'||role==='contributor');
+  function fromHash():AppView{
+    switch(window.location.hash){
+      case '#academic':return 'academic';
+      case '#briefs':case '#services':return 'services';
+      case '#received':case '#requests':return member?'requests':'landing';
+      case '#paid':case '#free':case '#events':return 'events';
+      default:return home;
+    }
+  }
+  const [requested,navigate]=useState<AppView>(fromHash);
+  const view = requested==='employer' && !canHire ? home : requested;
+  const setView = (next:AppView)=>{
+    history.replaceState(null,'',next==='services'?'#services':next==='academic'?'#academic':next==='requests'?'#requests':next==='events'?'#events':'/');
+    navigate(next==='employer' && !canHire ? home : next);
+  };
+  const [jobs,setJobs]=useState<Job[]>([]);
+  const activity={jobs,showWork:()=>setView('work'),showRequests:(incoming:boolean)=>{
+    setView('requests');
+    if(incoming)history.replaceState(null,'','#received');
+  }};
+  const [inbox,setInbox]=useState<Applicant[]>([]);
+  const [refreshId,reload]=useState(0);
+  const [marketError,setMarketError]=useState('');
+  const [loading,setLoading]=useState(!!member);
+  const [student, setStudent] = useState<StudentProfile>(()=>member ? asStudent(member.profile,member.id) : INITIAL_STUDENT);
   const [opportunities, setOpportunities] =
-    useState<Opportunity[]>(INITIAL_OPPORTUNITIES);
+    useState<Opportunity[]>(member ? [] : INITIAL_OPPORTUNITIES);
   const [passport, setPassport] =
-    useState<SkillPassportEntry[]>(INITIAL_PASSPORT);
-  const [services, setServices] = useState<StudentService[]>(INITIAL_SERVICES);
+    useState<SkillPassportEntry[]>(member ? [] : INITIAL_PASSPORT);
   const [academicRequests, setAcademicRequests] = useState<AcademicRequest[]>(
     INITIAL_ACADEMIC_REQUESTS
   );
   const [hackathons, setHackathons] =
-    useState<HackathonEvent[]>(INITIAL_HACKATHONS);
-  const [volunteerEvents, setVolunteerEvents] = useState<TechEventVolunteer[]>(
-    INITIAL_VOLUNTEER_EVENTS
-  );
+    useState<HackathonEvent[]>(member ? INITIAL_HACKATHONS.map(e=>({...e,registered:false})) : INITIAL_HACKATHONS);
+  useEffect(()=>{
+    if(!member) return;
+    let active=true;
+    async function refresh(){
+      try {
+        const listings=await marketRequest('/opportunities');
+        if(active) setOpportunities(listings);
+        if(canHire) {
+          const applications=await marketRequest('/employer/applications');
+          if(active) setInbox(applications);
+        }
+        if(canApply||canHire){
+          const work:Job[]=await marketRequest('/work');
+          if(active){setJobs(work);setPassport(passportFor(work));}
+        }
+        if(active) setMarketError('');
+      } catch {if(active) setMarketError('Could not refresh listings. Reload to retry.');}
+      finally {if(active) setLoading(false);}
+    }
+    refresh();
+    window.addEventListener('focus',refresh);
+    const timer=window.setInterval(()=>{if(document.visibilityState==='visible') refresh();},60000);
+    return ()=>{active=false;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[member,canHire,canApply,refreshId]);
 
-  const handleAcceptOpportunity = (id: string) => {
+  async function decide(application:Applicant,status:Decision){
+    if(!member || !canHire) return false;
+    const {listingId,applicantId}=application;
+    try {
+      await marketRequest('/employer/applications/'+listingId+'/'+applicantId,{
+        method:'PUT',body:JSON.stringify({status})
+      });
+      setInbox(prev=>prev.map(a=>a.listingId===listingId && a.applicantId===applicantId ? {...a,status} : a));
+      return true;
+    } catch {return false;}
+    finally {reload(n=>n+1);}
+  }
+
+  const handleAcceptOpportunity = async (id: string) => {
+    if(!canApply) return false;
+    if(member) {
+      try {
+        await marketRequest('/opportunities/'+id+'/apply',{method:'POST'});
+        setOpportunities(prev=>prev.map(o=>o.id===id?{...o,applied:true,applicationStatus:'pending'}:o));
+        setMarketError('');
+        return true;
+      } catch {return false;}
+    }
     setOpportunities((prev) =>
       prev.map((opp) =>
         opp.id === id
@@ -79,6 +242,7 @@ export default function HomePage() {
           prev.currentWorkloadHours + accepted.estimatedHours,
       }));
     }
+    return true;
   };
 
   const handleToggleDeliverable = (oppId: string, deliverableId: string) => {
@@ -105,6 +269,7 @@ export default function HomePage() {
   };
 
   const handleConfirmCompletion = (oppId: string) => {
+    if(!canHire) return;
     const target = opportunities.find((o) => o.id === oppId);
     setOpportunities((prev) =>
       prev.map((opp) =>
@@ -114,7 +279,7 @@ export default function HomePage() {
       )
     );
 
-    if (target) {
+    if (target && !member) {
       const newEntry: SkillPassportEntry = {
         id: `pass-${Date.now()}`,
         studentId: student.id,
@@ -132,9 +297,21 @@ export default function HomePage() {
     }
   };
 
-  const handlePublishOpportunity = (
+  const handlePublishOpportunity = async (
     opp: Omit<Opportunity, 'id' | 'status' | 'paymentStatus'>
   ) => {
+    if(!canHire) return false;
+    if(member) {
+      const {title,category,description,skills,compensation,duration,estimatedHours,deadline,workMode,location,availableDaysNeeded,deliverables}=opp;
+      try {
+        const published=await marketRequest('/opportunities',{method:'POST',body:JSON.stringify({
+          title,category,description,skills,compensation,duration,estimatedHours,deadline,workMode,location,availableDaysNeeded,deliverables
+        })});
+        setOpportunities(prev=>[published,...prev.filter(o=>o.id!==published.id)]);
+        setMarketError('');
+        return true;
+      } catch {return false;}
+    }
     const newOpp: Opportunity = {
       ...opp,
       id: `opp-${Date.now()}`,
@@ -142,13 +319,7 @@ export default function HomePage() {
       paymentStatus: 'escrow',
     };
     setOpportunities((prev) => [newOpp, ...prev]);
-  };
-
-  const handleAddService = (srv: Omit<StudentService, 'id' | 'rating'>) => {
-    setServices((prev) => [
-      { ...srv, id: `srv-${Date.now()}`, rating: 5.0 },
-      ...prev,
-    ]);
+    return true;
   };
 
   const handleCreateAcademicRequest = (
@@ -176,12 +347,6 @@ export default function HomePage() {
     );
   };
 
-  const handleToggleVolunteerApply = (id: string) => {
-    setVolunteerEvents((prev) =>
-      prev.map((v) => (v.id === id ? { ...v, applied: !v.applied } : v))
-    );
-  };
-
   return (
     <div className="min-h-screen bg-[#F5F2EB] text-[#18221E]">
       {/* Top Bar */}
@@ -195,11 +360,11 @@ export default function HomePage() {
               W
             </div>
             <span className="text-lg font-extrabold tracking-tight text-[#18221E]">
-              WorkBridge
+              WorkBridge {!member && <small className="text-xs font-normal">Demo</small>}
             </span>
           </button>
 
-          <nav className="hidden items-center gap-6 text-xs font-semibold text-[#4A5952] md:flex">
+          {!member && <nav className="hidden items-center gap-6 text-xs font-semibold text-[#4A5952] md:flex">
             <button
               onClick={() => setView('student')}
               className="hover:text-[#0F352B]"
@@ -224,10 +389,9 @@ export default function HomePage() {
             >
               Academic Assist
             </button>
-          </nav>
+          </nav>}
 
-          {/* Role Switcher */}
-          <div className="flex items-center gap-1.5 rounded-full bg-[#EFECE4] p-1">
+          <div className="order-last flex max-w-full items-center gap-1.5 overflow-auto rounded-full bg-[#EFECE4] p-1 lg:order-none">
             <button
               onClick={() => setView('student')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -236,9 +400,15 @@ export default function HomePage() {
                   : 'text-[#4A5952] hover:text-[#18221E]'
               }`}
             >
-              <Briefcase className="h-3.5 w-3.5" /> Student
+              <Briefcase className="h-3.5 w-3.5" /> {member?'Opportunities':'Student'}
             </button>
-            <button
+            {member && <button onClick={()=>setView('services')} className={'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold '+(view==='services'?'bg-[#0F352B] text-white':'text-[#4A5952]')}>Services</button>}
+            {member && <button onClick={()=>setView('requests')} className={'shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold '+(view==='requests'?'bg-[#0F352B] text-white':'text-[#4A5952]')}>Requests</button>}
+            {member && (canHire || canApply) && <button onClick={()=>{setView('work');reload(n=>n+1);}}
+              className={'shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold '+(view==='work'?'bg-[#0F352B] text-white':'text-[#4A5952]')}>
+              Work ({jobs.length})
+            </button>}
+            {canHire && <button
               onClick={() => setView('employer')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 view === 'employer'
@@ -247,7 +417,7 @@ export default function HomePage() {
               }`}
             >
               <Building2 className="h-3.5 w-3.5" /> Employer
-            </button>
+            </button>}
             <button
               onClick={() => setView('academic')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
@@ -269,10 +439,22 @@ export default function HomePage() {
               <Trophy className="h-3.5 w-3.5" /> Events
             </button>
           </div>
+          {member ? <MemberMenu member={member} home={()=>{setView(home);setDashboardVisit(n=>n+1);}}/> :
+            <Link href="/account" className="rounded-full bg-[#0F352B] px-4 py-2 text-xs font-semibold text-white">Sign in</Link>}
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {member && demoLogin() && <div className="mb-4 flex flex-wrap items-center justify-between rounded-xl bg-amber-50 px-4 py-2 text-xs text-amber-900">
+          <strong>Local demo · {member.profile.roles.join(', ')}</strong><Link href="/demo" className="underline">Switch account</Link>
+        </div>}
+        {marketError && <p role="alert" className="mb-3 text-sm text-red-800">{marketError}</p>}
+        {view==='services' && <ServiceDirectory/>}
+        {member && view==='requests' && <Requests/>}
+        {member && view==='work' && <WorkBoard jobs={jobs} refresh={()=>reload(n=>n+1)}/>}
+        {member && view==='academic' && <div className="mb-4"><Bookings/></div>}
+        {member && view==='events' && <CommunityEvents organizer={member.profile.roles.includes('organizer')}/>}
+        {member && (view==='academic'||view==='events') && <p className="mb-3 text-xs text-[#5D6B65]">Demo listings and payments are simulated. Member posts accept real requests.</p>}
         {/* LANDING VIEW (matches top-left mockup) */}
         {view === 'landing' && (
           <div className="rounded-3xl border border-[#E6E2D8] bg-[#FBF9F5] p-8 sm:p-12 shadow-sm">
@@ -292,17 +474,17 @@ export default function HomePage() {
 
                 <div className="flex flex-wrap items-center gap-3">
                   <button
-                    onClick={() => setView('student')}
+                    onClick={() => member ? setView(home) : router.push('/account')}
                     className="inline-flex items-center gap-2 rounded-full bg-[#0F352B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#17483B]"
                   >
-                    Join Now <ArrowRight className="h-4 w-4" />
+                    {member?'My dashboard':'Join Now'} <ArrowRight className="h-4 w-4" />
                   </button>
-                  <button
+                  {!member && <button
                     onClick={() => setView('employer')}
                     className="inline-flex items-center gap-2 rounded-full border border-[#D8D3C8] bg-white px-6 py-3 text-sm font-semibold text-[#18221E] transition hover:bg-slate-50"
                   >
                     <Play className="h-4 w-4 fill-current" /> Employer Demo
-                  </button>
+                  </button>}
                 </div>
               </div>
 
@@ -334,7 +516,7 @@ export default function HomePage() {
                 {
                   title: 'Startup Projects',
                   icon: Rocket,
-                  action: () => setView('employer'),
+                  action: () => setView('student'),
                 },
                 {
                   title: 'Academic Assist',
@@ -380,24 +562,31 @@ export default function HomePage() {
 
         {view === 'student' && (
           <StudentDashboard
-            student={student}
+            key={dashboardVisit} activity={activity}
+            personal={!!member}
+            onRefresh={()=>reload(n=>n+1)}
+            canApply={canApply}
+            loading={loading}
+            student={member?{...student,currentWorkloadHours:jobs.reduce((hours,job)=>
+              hours+(!job.employer&&['active','revision','submitted'].includes(job.stage)?job.brief.estimatedHours:0),0)}:student}
             onUpdateStudent={setStudent}
             opportunities={opportunities}
             onAcceptOpportunity={handleAcceptOpportunity}
             onToggleDeliverable={handleToggleDeliverable}
             onSubmitWork={handleSubmitWork}
             passport={passport}
-            services={services}
-            onAddService={handleAddService}
             onSwitchRole={setView}
           />
         )}
 
-        {view === 'employer' && (
+        {view === 'employer' && canHire && (
           <EmployerDashboard
-            opportunities={opportunities}
-            candidates={CANDIDATE_POOL}
-            services={services}
+            key={dashboardVisit} activity={activity}
+            organization={member ? member.profile.organization || student.name : undefined}
+            opportunities={member ? opportunities.filter(o=>o.mine) : opportunities}
+            onDecision={decide}
+            applicants={member ? inbox : undefined}
+            candidates={member ? [] : CANDIDATE_POOL}
             onPublishOpportunity={handlePublishOpportunity}
             onConfirmCompletion={handleConfirmCompletion}
             onSwitchRole={setView}
@@ -416,9 +605,7 @@ export default function HomePage() {
         {view === 'events' && (
           <EventsHackathonsDashboard
             hackathons={hackathons}
-            volunteerEvents={volunteerEvents}
             onToggleHackathonRegister={handleToggleHackathonRegister}
-            onToggleVolunteerApply={handleToggleVolunteerApply}
           />
         )}
       </main>

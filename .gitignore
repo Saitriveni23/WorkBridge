@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# FastAPI
+/backend/.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+/backend/*.db*
+!/backend/.env.example
+
+/.qa/
+*demo-logins.txt

@@ -1,4 +1,4 @@
-import {
+import type {
   Opportunity,
   OpportunityCategory,
   StudentProfile,
@@ -21,7 +21,7 @@ export function calculateWorkFit(
   for (const req of reqSkillsLower) {
     if (
       studentSkillsLower.some(
-        (s) => s.includes(req) || req.includes(s)
+        (s) => s.trim() === req.trim()
       )
     ) {
       matchedSkills++;
@@ -51,20 +51,24 @@ export function calculateWorkFit(
   const availabilityScore = Math.round((dayRatio * 0.5 + capacityRatio * 0.5) * 100);
 
   // 3. Deadline feasibility (D)
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(opportunity.deadline)
+    ? Date.parse(opportunity.deadline+'T23:59:59') : NaN;
+  const weeks = Number.isFinite(date) ? Math.max(0,(date-Date.now())/604800000) : 1;
+  const availableBeforeDue = remainingHours * weeks;
   const deadlineScore =
-    remainingHours >= opportunity.estimatedHours
+    availableBeforeDue >= opportunity.estimatedHours
       ? 95
-      : remainingHours >= opportunity.estimatedHours * 0.6
+      : availableBeforeDue >= opportunity.estimatedHours * 0.6
       ? 75
-      : 45;
+      : 0;
 
   // 4. Preference compatibility (P)
-  const categoryMatch = student.preferredCategories.includes(opportunity.category)
+  const categoryMatch = !student.preferredCategories.length ? 50 : student.preferredCategories.includes(opportunity.category)
     ? 50
     : 20;
   const modeMatch =
     student.workModePreference === opportunity.workMode ||
-    opportunity.workMode === 'Hybrid'
+    student.workModePreference === 'Hybrid'
       ? 50
       : 25;
   const preferenceScore = categoryMatch + modeMatch;
@@ -107,6 +111,9 @@ export function calculateWorkFit(
 }
 
 export interface StructuredTaskDraft {
+  workMode: Opportunity['workMode'];
+  location: string;
+  days: string[];
   title: string;
   category: OpportunityCategory;
   skills: string[];
@@ -117,14 +124,26 @@ export interface StructuredTaskDraft {
   deadline: string;
 }
 
-/**
- * AI Task Structuring:
- * Converts an informal employer description into a structured assignment brief.
- */
-export function structureTaskWithAI(prompt: string): StructuredTaskDraft {
+export function structureTask(prompt:string): StructuredTaskDraft {
+  const base=template(prompt);
+  const amount=prompt.match(/(?:₹|INR|Rs\.?)\s*\d+(?:,\d+)*(?:\.\d+)?/i);
+  const hours=prompt.match(/\b(\d{1,4})\s*(hours?|hrs?)\b/i);
+  const duration=prompt.match(/\b\d+\s*(days?|weeks?|months?)\b/i);
+  const date=prompt.match(/\b\d{4}-\d{2}-\d{2}\b/);
+  const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+    .filter(day=>new RegExp('\\b('+day+'s?|'+day.slice(0,3)+')\\b','i').test(prompt)).map(day=>day.slice(0,3));
+  const workMode=/hybrid/i.test(prompt)?'Hybrid':/on[- ]?site/i.test(prompt)?'On-Site':'Remote';
+  return {...base,workMode,location:workMode==='Remote'?'Remote':'',days,
+    estimatedHours:Number(hours?.[1])||base.estimatedHours,
+    compensation:amount?.[0]||base.compensation,duration:duration?.[0]||base.duration,
+    deadline:date?.[0]||(duration?'In '+duration[0]:base.deadline),
+    category:/tutor|peer learning/i.test(prompt)?'Academic Assist':/part[- ]?time/i.test(prompt)?'Part-Time & Flexible Jobs':base.category};
+}
+
+function template(prompt:string):Omit<StructuredTaskDraft,'workMode'|'location'|'days'> {
   const lower = prompt.toLowerCase();
 
-  if (lower.includes('excel') || lower.includes('record') || lower.includes('data')) {
+  if (lower.includes('excel') || lower.includes('record') || lower.includes('data') && !lower.includes('python')) {
     return {
       title: 'Excel Records & Data Organization Assistant',
       category: 'One-Time Tasks & Freelance Work',
@@ -158,7 +177,7 @@ export function structureTaskWithAI(prompt: string): StructuredTaskDraft {
     };
   }
 
-  if (lower.includes('python') || lower.includes('clean') || lower.includes('ml')) {
+  if (lower.includes('python') || lower.includes('clean') || /\bml\b/.test(lower)) {
     return {
       title: 'Python Data Cleaning & Analysis Script',
       category: 'Startup & Company Projects',

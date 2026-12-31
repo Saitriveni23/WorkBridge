@@ -1,10 +1,13 @@
 'use client';
 
+import { ActivityBell, Services } from './Offers';
+import Link from 'next/link';
+import {demoLogin} from '@/lib/account';
+import { StatusBadge } from './ApplicationStatus';
 import React, { useState } from 'react';
 import {
   ArrowRight,
   Award,
-  Bell,
   Bookmark,
   Briefcase,
   Calendar,
@@ -12,7 +15,6 @@ import {
   Compass,
   GraduationCap,
   Home,
-  Plus,
   Search,
   ShieldCheck,
   Sparkles,
@@ -24,22 +26,24 @@ import {
   OpportunityCategory,
   SkillPassportEntry,
   StudentProfile,
-  StudentService,
 } from '@/types/workbridge';
 import { calculateWorkFit } from '@/lib/workfit';
 
 type StudentTab = 'home' | 'explore' | 'my-work' | 'passport' | 'profile';
 
 interface StudentDashboardProps {
+  activity:Omit<React.ComponentProps<typeof ActivityBell>,"updates"|"showApplications">;
+  onRefresh:()=>void;
+  personal:boolean;
+  canApply:boolean;
+  loading:boolean;
   student: StudentProfile;
   onUpdateStudent: (updated: StudentProfile) => void;
   opportunities: Opportunity[];
-  onAcceptOpportunity: (id: string) => void;
+  onAcceptOpportunity: (id: string) => Promise<boolean>;
   onToggleDeliverable: (oppId: string, deliverableId: string) => void;
   onSubmitWork: (oppId: string) => void;
   passport: SkillPassportEntry[];
-  services: StudentService[];
-  onAddService: (srv: Omit<StudentService, 'id' | 'rating'>) => void;
   onSwitchRole: (role: 'landing' | 'student' | 'employer' | 'academic') => void;
 }
 
@@ -52,6 +56,8 @@ const CATEGORIES: ('All' | OpportunityCategory)[] = [
 ];
 
 export function StudentDashboard({
+  activity,
+  personal, canApply, loading, onRefresh,
   student,
   onUpdateStudent,
   opportunities,
@@ -59,25 +65,22 @@ export function StudentDashboard({
   onToggleDeliverable,
   onSubmitWork,
   passport,
-  services,
-  onAddService,
   onSwitchRole,
 }: StudentDashboardProps) {
-  const [tab, setTab] = useState<StudentTab>('home');
+  const [tab, setTab] = useState<StudentTab>(()=>location.hash==='#services'?'explore':'home');
   const [selectedCategory, setSelectedCategory] = useState<
     'All' | OpportunityCategory
   >('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOppId, setSelectedOppId] = useState<string | null>(null);
 
-  const [showServiceForm, setShowServiceForm] = useState(false);
-  const [srvTitle, setSrvTitle] = useState('');
-  const [srvDesc, setSrvDesc] = useState('');
-  const [srvPricing, setSrvPricing] = useState('From ₹1,500');
   const [newSkill, setNewSkill] = useState('');
 
+  const [applying,setApplying]=useState(false);
+  const [failedId,setFailedId]=useState('');
+  const applications=opportunities.filter(o=>o.applied);
   const openOpportunities = opportunities
-    .filter((o) => o.status === 'open')
+    .filter((o) => o.status === 'open' && !o.mine)
     .filter(
       (o) =>
         !searchQuery.trim() ||
@@ -102,24 +105,6 @@ export function StudentDashboard({
   const selectedItem = openOpportunities.find(
     (item) => item.opp.id === selectedOppId
   );
-
-  const handleCreateService = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!srvTitle.trim()) return;
-    onAddService({
-      studentId: student.id,
-      studentName: student.name,
-      title: srvTitle.trim(),
-      description:
-        srvDesc.trim() || 'Flexible student service with verified Skill Passport.',
-      skills: student.skills.slice(0, 3),
-      pricing: srvPricing,
-      deliveryTime: '3 days',
-    });
-    setSrvTitle('');
-    setSrvDesc('');
-    setShowServiceForm(false);
-  };
 
   const toggleDay = (day: string) => {
     const exists = student.availableDays.includes(day);
@@ -162,7 +147,7 @@ export function StudentDashboard({
               { id: 'explore', label: 'Explore', icon: Compass },
               {
                 id: 'my-work',
-                label: `My Work (${myTasks.length})`,
+                label: personal ? `My applications (${applications.length})` : `My Work (${myTasks.length})`,
                 icon: Briefcase,
               },
               {
@@ -217,25 +202,24 @@ export function StudentDashboard({
             <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#7A8781]" />
             <input
               type="text"
-              placeholder="Search opportunities..."
+              placeholder="Search opportunities and services..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-full border border-[#E6E2D8] bg-white py-2 pl-10 pr-4 text-sm text-[#18221E] placeholder-[#8C9892] focus:border-[#0F352B] focus:outline-none"
             />
           </div>
           <div className="flex items-center gap-3">
-            <button className="rounded-full border border-[#E6E2D8] bg-white p-2 text-[#4A5952] hover:bg-slate-50">
-              <Bell className="h-4 w-4" />
-            </button>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0F352B] text-xs font-bold text-white">
-              {student.name
-                .split(' ')
-                .map((n) => n[0])
-                .join('')}
-            </div>
+            <ActivityBell {...activity} updates={applications.map(o=>o.title+' · '+o.applicationStatus)} showApplications={()=>setTab('my-work')}/>
+            <button onClick={()=>setTab('profile')} className="text-xs font-semibold text-[#0F352B]">My profile</button>
           </div>
         </div>
 
+        <nav className="flex gap-4 text-xs font-semibold md:hidden">
+          <button onClick={()=>setTab('home')}>Home</button>
+          <button onClick={()=>setTab('explore')}>Explore</button>
+          {personal && <button onClick={()=>setTab('passport')}>Passport</button>}
+          {canApply && <button onClick={()=>setTab('my-work')}>My applications ({applications.length})</button>}
+        </nav>
         {/* HOME TAB */}
         {tab === 'home' && (
           <div className="space-y-6">
@@ -243,10 +227,10 @@ export function StudentDashboard({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-bold text-[#18221E]">
-                  Good Morning, {student.name.split(' ')[0]}! 👋
+                  Welcome, {student.name.split(' ')[0]}! 👋
                 </h2>
                 <p className="text-sm text-[#5D6B65]">
-                  Let&apos;s find work that fits your schedule.
+                  {personal ? [student.college,student.location].filter(Boolean).join(' · ') : 'Let’s find work that fits your schedule.'}
                 </p>
               </div>
 
@@ -259,10 +243,10 @@ export function StudentDashboard({
                     Your Availability
                   </p>
                   <p className="text-sm font-bold text-[#18221E]">
-                    5 PM – 8 PM
+                    {student.weeklyCapacityHours} hours per week
                   </p>
                   <p className="text-[11px] text-emerald-700 font-medium">
-                    ● Available ({student.availableDays.join(', ')})
+                    {student.availableDays.join(', ') || 'No time slots selected'}
                   </p>
                 </div>
               </div>
@@ -275,11 +259,12 @@ export function StudentDashboard({
                   <Sparkles className="h-4 w-4" /> WorkFit Intelligence
                 </div>
                 <p className="text-lg font-medium text-emerald-50">
-                  We found {openOpportunities.length} great opportunities for
-                  you!
+                  {loading ? 'Loading employer listings…' : openOpportunities.length
+                    ? `${openOpportunities.length} opportunities to explore`
+                    : searchQuery ? 'No matching opportunities' : 'No open listings yet'}
                 </p>
                 <p className="text-xs text-emerald-100/80">
-                  Ranked by M = 0.40S + 0.25A + 0.20D + 0.15P
+                  {personal ? student.skills.join(' · ') || 'Add skills to personalize your matches.' : 'Ranked by M = 0.40S + 0.25A + 0.20D + 0.15P'}
                 </p>
                 <button
                   onClick={() => setTab('explore')}
@@ -305,7 +290,8 @@ export function StudentDashboard({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {openOpportunities.slice(0, 3).map(({ opp, fit }) => (
+                {!loading && !openOpportunities.length && <p className="col-span-full text-sm text-[#5D6B65]">{searchQuery?'Try another search.':'New employer posts will appear here.'}</p>}
+              {openOpportunities.slice(0, 3).map(({ opp, fit }) => (
                   <div
                     key={opp.id}
                     onClick={() => setSelectedOppId(opp.id)}
@@ -360,6 +346,9 @@ export function StudentDashboard({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {!filteredExplore.length && <p className="col-span-full text-sm text-[#5D6B65]">
+                {loading ? 'Loading listings…' : 'No employer listings match this view yet.'}
+              </p>}
               {filteredExplore.map(({ opp, fit }) => (
                 <div
                   key={opp.id}
@@ -382,101 +371,31 @@ export function StudentDashboard({
                   </p>
                   <div className="mt-3 flex items-center justify-between text-xs font-semibold text-[#18221E]">
                     <span>{opp.compensation}</span>
-                    <span className="text-[#0F352B]">View Details →</span>
+                    <span className="text-[#0F352B]">{opp.applied ? <StatusBadge status={opp.applicationStatus}/> : 'View Details →'}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Two-Way Marketplace */}
-            <div className="border-t border-[#E6E2D8] pt-6">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-bold text-[#18221E]">
-                    Two-Way Marketplace – Student Services
-                  </h3>
-                  <p className="text-xs text-[#5D6B65]">
-                    Offer your skills directly so startups and local businesses
-                    can hire you.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setShowServiceForm(!showServiceForm)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F352B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#17483B]"
-                >
-                  <Plus className="h-4 w-4" /> Post a Service
-                </button>
-              </div>
-
-              {showServiceForm && (
-                <form
-                  onSubmit={handleCreateService}
-                  className="mb-4 grid gap-3 rounded-2xl border border-[#E6E2D8] bg-white p-4 sm:grid-cols-3"
-                >
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g., I can build responsive React websites"
-                    value={srvTitle}
-                    onChange={(e) => setSrvTitle(e.target.value)}
-                    className="rounded-xl border border-[#E6E2D8] px-3 py-2 text-sm sm:col-span-2"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Pricing (e.g. From ₹1,500)"
-                    value={srvPricing}
-                    onChange={(e) => setSrvPricing(e.target.value)}
-                    className="rounded-xl border border-[#E6E2D8] px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Short description of deliverables..."
-                    value={srvDesc}
-                    onChange={(e) => setSrvDesc(e.target.value)}
-                    className="rounded-xl border border-[#E6E2D8] px-3 py-2 text-sm sm:col-span-2"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[#0F352B] px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Publish Service
-                  </button>
-                </form>
-              )}
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                {services.map((srv) => (
-                  <div
-                    key={srv.id}
-                    className="rounded-2xl border border-[#E6E2D8] bg-white p-4 shadow-xs"
-                  >
-                    <div className="flex items-center justify-between text-xs text-[#6C7A73]">
-                      <span className="font-semibold text-[#0F352B]">
-                        {srv.studentName}
-                      </span>
-                      <span>★ {srv.rating}</span>
-                    </div>
-                    <h4 className="mt-1 font-bold text-[#18221E]">
-                      {srv.title}
-                    </h4>
-                    <p className="mt-1 text-xs text-[#5D6B65]">
-                      {srv.description}
-                    </p>
-                    <div className="mt-3 flex items-center justify-between text-xs font-semibold text-[#18221E]">
-                      <span>{srv.pricing}</span>
-                      <span className="text-[#6C7A73]">
-                        Delivery: {srv.deliveryTime}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <Services category={selectedCategory} search={searchQuery}/>
           </div>
         )}
 
         {/* MY WORK TAB */}
-        {tab === 'my-work' && (
+        {tab === 'my-work' && personal && <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold">My applications</h2>
+            <button onClick={onRefresh} className="text-sm font-semibold underline">Refresh</button>
+          </div>
+          {!applications.length && <p className="text-sm">{loading?'Loading…':'Your applications will appear here after you apply.'}</p>}
+          {applications.map(o=><div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6E2D8] bg-white p-5">
+            <div><h3 className="font-semibold">{o.title}</h3><p className="text-sm text-[#5D6B65]">{o.employerName} · {o.compensation}</p></div>
+            <div><StatusBadge status={o.applicationStatus}/>
+              {o.applicationStatus==='approved' && <p className="mt-2 text-xs">Open Work to view your agreement.</p>}</div>
+          </div>)}
+          <button onClick={()=>setTab('explore')} className="text-sm font-semibold underline">Browse opportunities</button>
+        </section>}
+        {tab === 'my-work' && !personal && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 rounded-2xl border border-[#CBE6D6] bg-[#EBF7F0] p-3.5 text-xs text-[#0F352B]">
               <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -563,6 +482,7 @@ export function StudentDashboard({
               Verified Skill Passport
             </h2>
             <div className="grid gap-4 md:grid-cols-2">
+              {!passport.length && <p className="text-sm text-[#5D6B65]">Your verified work will appear here.</p>}
               {passport.map((entry) => (
                 <div
                   key={entry.id}
@@ -614,10 +534,17 @@ export function StudentDashboard({
                 {student.name}
               </h2>
               <p className="text-sm text-[#5D6B65]">
-                {student.college} • {student.location}
+                {[student.college,student.location].filter(Boolean).join(' · ')}
               </p>
             </div>
 
+            {personal ? <>
+              <p className="text-sm">{student.bio}</p>
+              <div className="flex flex-wrap gap-2">{student.skills.map(skill=>
+                <span key={skill} className="rounded-full bg-[#EEF5F1] px-3 py-1 text-sm text-[#0F352B]">{skill}</span>)}</div>
+              <p className="text-sm">{student.weeklyCapacityHours} hours per week · {student.availableTimeSlots || 'No time slots selected'}</p>
+              {!demoLogin() && <Link href="/account?edit=1" className="inline-block rounded-full bg-[#0F352B] px-5 py-2 text-sm font-semibold text-white">Edit profile</Link>}
+            </> : <>
             <div>
               <label className="block text-xs font-semibold text-[#3B4742]">
                 Skills (live-updates WorkFit scores)
@@ -686,6 +613,7 @@ export function StudentDashboard({
                 )}
               </div>
             </div>
+            </>}
           </div>
         )}
       </div>
@@ -696,7 +624,7 @@ export function StudentDashboard({
           <div className="w-full max-w-lg rounded-3xl border border-[#E6E2D8] bg-[#FBF9F5] p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#0F352B]">
-                {selectedItem.opp.employerName} ✓
+                {selectedItem.opp.employerName} {selectedItem.opp.employerVerified && '✓'}
               </span>
               <button
                 onClick={() => setSelectedOppId(null)}
@@ -766,16 +694,20 @@ export function StudentDashboard({
               >
                 Close
               </button>
-              <button
-                onClick={() => {
-                  onAcceptOpportunity(selectedItem.opp.id);
+              {failedId===selectedItem.opp.id && <span role="alert" className="text-xs text-red-800">Could not apply. Refresh and try again.</span>}
+              {canApply && <button disabled={applying} onClick={async()=>{
+                  if(!selectedItem.opp.applied){
+                    setApplying(true);
+                    const ok=await onAcceptOpportunity(selectedItem.opp.id);
+                    setApplying(false);
+                    if(!ok) {setFailedId(selectedItem.opp.id);return;}
+                  }
                   setSelectedOppId(null);
                   setTab('my-work');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F352B] px-5 py-2 text-xs font-bold text-white hover:bg-[#17483B]"
-              >
-                Apply Now <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F352B] px-5 py-2 text-xs font-bold text-white">
+                {applying?'Applying…':selectedItem.opp.applied?'View application':'Apply Now'} <ArrowRight className="h-3.5 w-3.5" />
+              </button>}
             </div>
           </div>
         </div>

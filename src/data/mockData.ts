@@ -4,8 +4,6 @@ import {
   Opportunity,
   SkillPassportEntry,
   StudentProfile,
-  StudentService,
-  TechEventVolunteer,
 } from '@/types/workbridge';
 
 export const INITIAL_STUDENT: StudentProfile = {
@@ -192,33 +190,6 @@ export const INITIAL_PASSPORT: SkillPassportEntry[] = [
   },
 ];
 
-export const INITIAL_SERVICES: StudentService[] = [
-  {
-    id: 'srv-1',
-    studentId: 'stu-1',
-    studentName: 'Aarav Sharma',
-    title: 'I can build responsive websites using React & Tailwind',
-    description:
-      'Fast, mobile-friendly landing pages, dashboards, or startup MVPs with clean TypeScript code.',
-    skills: ['React', 'TypeScript', 'Tailwind CSS'],
-    pricing: 'From ₹2,500',
-    deliveryTime: '3–5 days',
-    rating: 4.9,
-  },
-  {
-    id: 'srv-2',
-    studentId: 'stu-2',
-    studentName: 'Diya Nair',
-    title: 'Excel bookkeeping, billing & data cleanup for local shops',
-    description:
-      'Turn messy paper bills or raw CSVs into organized, formula-driven Excel workbooks.',
-    skills: ['Excel', 'Data Entry', 'Accounting'],
-    pricing: 'From ₹800',
-    deliveryTime: '2 days',
-    rating: 4.8,
-  },
-];
-
 export const INITIAL_ACADEMIC_REQUESTS: AcademicRequest[] = [
   {
     id: 'acad-1',
@@ -268,29 +239,8 @@ export const INITIAL_HACKATHONS: HackathonEvent[] = [
     teamSize: '1–3 Members',
     registered: false,
   },
-];
-
-export const INITIAL_VOLUNTEER_EVENTS: TechEventVolunteer[] = [
-  {
-    id: 'vol-1',
-    eventName: 'Bengaluru AI & SaaS Summit 2026',
-    organizer: 'TechPulse Events',
-    role: 'Registration Desk & Speaker Coordination',
-    date: 'This Saturday, 9:00 AM – 5:00 PM',
-    location: 'Indiranagar Convention Center',
-    stipend: '₹1,200 / day',
-    hours: '8 hrs',
-    applied: false,
-  },
-  {
-    id: 'vol-2',
-    eventName: 'Cloud Native DevDay',
-    organizer: 'CNCF Local Chapter',
-    role: 'Workshop Tech Support & Attendee Check-in',
-    date: 'Next Sunday, 10:00 AM – 4:00 PM',
-    location: 'HSR Layout Tech Hub',
-    stipend: '₹1,000 / day',
-    hours: '6 hrs',
-    applied: false,
-  },
+  {id:'hack-3',title:'Green Campus Challenge',organizer:'EcoBuild Collective',date:'Feb 13–14, 2027',mode:'On-Site',prizePool:'₹75,000',tracks:['Climate','IoT'],teamSize:'2–4 Members',registered:false},
+  {id:'hack-4',title:'Design for Access',organizer:'Inclusive Interfaces Lab',date:'Feb 20, 2027',mode:'Remote',prizePool:'₹40,000',tracks:['Accessibility','UX'],teamSize:'1–3 Members',registered:false},
+  {id:'hack-5',title:'City Mobility Sprint',organizer:'Urban Makers',date:'Mar 6–7, 2027',mode:'Hybrid',prizePool:'₹90,000',tracks:['Maps','Transport'],teamSize:'2–5 Members',registered:false},
+  {id:'hack-6',title:'Open Learning Jam',organizer:'Campus Code Guild',date:'Mar 20, 2027',mode:'Remote',prizePool:'₹50,000',tracks:['Education','Open Data'],teamSize:'1–4 Members',registered:false},
 ];

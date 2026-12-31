@@ -1,0 +1,394 @@
+[
+  {
+    "id": "srv-1",
+    "kind": "service",
+    "title": "I can build responsive websites using React & Tailwind",
+    "host": "Aarav Sharma",
+    "description": "Fast, mobile-friendly landing pages, dashboards, or startup MVPs with clean TypeScript code.",
+    "skills": [
+      "React",
+      "TypeScript",
+      "Tailwind CSS"
+    ],
+    "price": "From ₹2,500",
+    "schedule": "3–5 days",
+    "category": "Startup & Company Projects",
+    "requirements": "Send page copy, branding and a reference site.",
+    "rating": 4.9
+  },
+  {
+    "id": "srv-2",
+    "kind": "service",
+    "title": "Excel bookkeeping, billing & data cleanup for local shops",
+    "host": "Diya Nair",
+    "description": "Turn messy paper bills or raw CSVs into organized, formula-driven Excel workbooks.",
+    "skills": [
+      "Excel",
+      "Data Entry",
+      "Accounting"
+    ],
+    "price": "From ₹800",
+    "schedule": "2 days",
+    "category": "One-Time Tasks & Freelance Work",
+    "requirements": "Provide a redacted sample workbook and required totals.",
+    "rating": 4.8
+  },
+  {
+    "id": "svc-social",
+    "kind": "service",
+    "title": "Weekend social media support",
+    "host": "Riya Paul",
+    "description": "Plan three posts a week, schedule updates and review engagement for a local brand.",
+    "skills": [
+      "Canva",
+      "Copywriting"
+    ],
+    "price": "₹450 / hour",
+    "schedule": "Weekends",
+    "category": "Part-Time & Flexible Jobs",
+    "requirements": "Share your content calendar and brand guidelines.",
+    "rating": 4.8
+  },
+  {
+    "id": "svc-ops",
+    "kind": "service",
+    "title": "Evening event desk support",
+    "host": "Naveen Raj",
+    "description": "Manage registrations, answer attendee questions and prepare a check-in report.",
+    "skills": [
+      "Events",
+      "Excel"
+    ],
+    "price": "₹600 / shift",
+    "schedule": "Weekday evenings",
+    "category": "Part-Time & Flexible Jobs",
+    "requirements": "Share the venue, shift time and expected turnout.",
+    "rating": 4.7
+  },
+  {
+    "id": "svc-design",
+    "kind": "service",
+    "title": "Campus fest poster kit",
+    "host": "Leena Bhat",
+    "description": "One print poster, two story layouts and editable source files with one revision.",
+    "skills": [
+      "Figma",
+      "Illustration"
+    ],
+    "price": "From ₹1,200",
+    "schedule": "3 days",
+    "category": "One-Time Tasks & Freelance Work",
+    "requirements": "Share the event brief, logos and print dimensions.",
+    "rating": 4.9
+  },
+  {
+    "id": "svc-video",
+    "kind": "service",
+    "title": "Short video editing",
+    "host": "Aditya Roy",
+    "description": "Turn event footage into a captioned 45-second reel with a cover image.",
+    "skills": [
+      "Video editing",
+      "Captions"
+    ],
+    "price": "From ₹950",
+    "schedule": "2 days",
+    "category": "One-Time Tasks & Freelance Work",
+    "requirements": "Provide footage, target length and caption language.",
+    "rating": 4.8
+  },
+  {
+    "id": "svc-data",
+    "kind": "service",
+    "title": "Customer retention dashboard",
+    "host": "Maya Joseph",
+    "description": "Transform anonymised order data into a dashboard with cohort views and a handover guide.",
+    "skills": [
+      "SQL",
+      "Python",
+      "Power BI"
+    ],
+    "price": "From ₹3,500",
+    "schedule": "1 week",
+    "category": "Startup & Company Projects",
+    "requirements": "Provide a redacted sample export and metrics list.",
+    "rating": 4.9
+  },
+  {
+    "id": "svc-ux",
+    "kind": "service",
+    "title": "Prototype a mobile onboarding flow",
+    "host": "Kiran Rao",
+    "description": "Map the sign-up journey and deliver a clickable five-screen prototype.",
+    "skills": [
+      "Figma",
+      "UX"
+    ],
+    "price": "From ₹2,800",
+    "schedule": "5 days",
+    "category": "Startup & Company Projects",
+    "requirements": "Share your target users and current sign-up flow.",
+    "rating": 4.8
+  },
+  {
+    "id": "vol-1",
+    "kind": "volunteer",
+    "title": "Bengaluru AI & SaaS Summit 2027",
+    "host": "TechPulse Events",
+    "role": "Registration Desk & Speaker Coordination",
+    "description": "Welcome speakers, prepare badges and direct attendees to the correct stage.",
+    "requirements": "Arrive 30 minutes before doors open and bring a charged phone.",
+    "skills": [
+      "Communication",
+      "Guest support"
+    ],
+    "price": "₹1,200 / day",
+    "schedule": "This Saturday, 9:00 AM – 5:00 PM",
+    "venue": "Indiranagar Convention Center",
+    "duration": "8 hrs",
+    "paid": true
+  },
+  {
+    "id": "vol-2",
+    "kind": "volunteer",
+    "title": "Cloud Native DevDay",
+    "host": "CNCF Local Chapter",
+    "role": "Workshop Tech Support & Attendee Check-in",
+    "description": "Set up the workshop laptops and help attendees connect to the lab.",
+    "requirements": "Bring a laptop and be comfortable with basic terminal commands.",
+    "skills": [
+      "Linux",
+      "Troubleshooting"
+    ],
+    "price": "₹1,000 / day",
+    "schedule": "Next Sunday, 10:00 AM – 4:00 PM",
+    "venue": "HSR Layout Tech Hub",
+    "duration": "6 hrs",
+    "paid": true
+  },
+  {
+    "id": "vol-3",
+    "kind": "volunteer",
+    "title": "Student Startup Showcase",
+    "host": "Founders Circle",
+    "role": "Demo booth coordinator",
+    "description": "Brief exhibitors, check presentation equipment and guide visitors between booths.",
+    "requirements": "Attend a short online briefing before the showcase.",
+    "skills": [
+      "Coordination",
+      "Public speaking"
+    ],
+    "price": "₹900 / day",
+    "schedule": "Feb 6, 2027 · 10 am–3 pm",
+    "venue": "Koramangala, Bengaluru",
+    "duration": "5 hrs",
+    "paid": true
+  },
+  {
+    "id": "vol-4",
+    "kind": "volunteer",
+    "title": "Robotics Open House",
+    "host": "Campus Makers",
+    "role": "Workshop assistant",
+    "description": "Prepare robotics kits and guide teams through a supervised build.",
+    "requirements": "Basic electronics experience and closed shoes are required.",
+    "skills": [
+      "Electronics",
+      "Mentoring"
+    ],
+    "price": "₹1,100 / day",
+    "schedule": "Feb 21, 2027 · 9 am–4 pm",
+    "venue": "Mysuru",
+    "duration": "7 hrs",
+    "paid": true
+  },
+  {
+    "id": "vol-5",
+    "kind": "volunteer",
+    "title": "Women in Design Meetup",
+    "host": "Design Commons",
+    "role": "Event photography",
+    "description": "Capture speaker portraits and candid moments. Deliver 20 edited photos.",
+    "requirements": "Bring a camera and share a portfolio link in your application.",
+    "skills": [
+      "Photography",
+      "Editing"
+    ],
+    "price": "₹1,400 / day",
+    "schedule": "Mar 7, 2027 · 2–6 pm",
+    "venue": "Hyderabad",
+    "duration": "4 hrs",
+    "paid": true
+  },
+  {
+    "id": "vol-6",
+    "kind": "volunteer",
+    "title": "Open Data Day",
+    "host": "City Data Club",
+    "role": "Online session moderator",
+    "description": "Welcome online attendees, moderate questions and share session resources.",
+    "requirements": "A headset and reliable connection are required.",
+    "skills": [
+      "Moderation",
+      "Communication"
+    ],
+    "price": "₹800 / day",
+    "schedule": "Mar 13, 2027 · 3–7 pm",
+    "venue": "Remote",
+    "duration": "4 hrs",
+    "paid": true
+  },
+  {
+    "id": "free-1",
+    "kind": "volunteer",
+    "title": "Campus Book Exchange",
+    "host": "Readers Circle",
+    "role": "Library desk volunteer",
+    "description": "Sort donated textbooks by subject, help students find editions and record each exchange.",
+    "requirements": "Join the orientation at 9:45 am. Bring your college ID.",
+    "skills": [
+      "Organisation",
+      "Communication"
+    ],
+    "price": "Unpaid",
+    "schedule": "Feb 7, 2027 · 10 am–1 pm",
+    "venue": "Jayanagar, Bengaluru",
+    "duration": "3 hrs",
+    "paid": false
+  },
+  {
+    "id": "free-2",
+    "kind": "volunteer",
+    "title": "Lake Cleanup Morning",
+    "host": "Green Neighbours",
+    "role": "Waste sorting team",
+    "description": "Work alongside a group leader to sort recyclables and record the amount collected.",
+    "requirements": "Wear closed shoes and bring water. Gloves and bags are provided.",
+    "skills": [
+      "Teamwork",
+      "Sustainability"
+    ],
+    "price": "Unpaid",
+    "schedule": "Feb 14, 2027 · 7–10 am",
+    "venue": "Hyderabad",
+    "duration": "3 hrs",
+    "paid": false
+  },
+  {
+    "id": "free-3",
+    "kind": "volunteer",
+    "title": "Code Together",
+    "host": "Open Skills Network",
+    "role": "Beginner Python mentor",
+    "description": "Guide small groups through their first Python program and help them debug practice exercises.",
+    "requirements": "Bring a laptop and a working Python environment. Join a 15-minute mentor briefing.",
+    "skills": [
+      "Python",
+      "Mentoring"
+    ],
+    "price": "Unpaid",
+    "schedule": "Mar 6, 2027 · 2–5 pm",
+    "venue": "Remote",
+    "duration": "3 hrs",
+    "paid": false
+  },
+  {
+    "id": "free-4",
+    "kind": "volunteer",
+    "title": "Accessible Design Meetup",
+    "host": "Design for Everyone",
+    "role": "Live notes volunteer",
+    "description": "Capture key points from two talks and prepare a readable summary for attendees.",
+    "requirements": "Comfort with collaborative documents and clear English writing.",
+    "skills": [
+      "Writing",
+      "Accessibility"
+    ],
+    "price": "Unpaid",
+    "schedule": "Mar 13, 2027 · 11 am–1 pm",
+    "venue": "Remote",
+    "duration": "2 hrs",
+    "paid": false
+  },
+  {
+    "id": "free-5",
+    "kind": "volunteer",
+    "title": "Community Art Day",
+    "host": "Colour Collective",
+    "role": "Workshop host",
+    "description": "Prepare painting stations, welcome families and help display finished artwork.",
+    "requirements": "Arrive 20 minutes early. Materials are provided.",
+    "skills": [
+      "Art",
+      "Facilitation"
+    ],
+    "price": "Unpaid",
+    "schedule": "Mar 21, 2027 · 10 am–2 pm",
+    "venue": "Mysuru",
+    "duration": "4 hrs",
+    "paid": false
+  },
+  {
+    "id": "free-6",
+    "kind": "volunteer",
+    "title": "Student Science Fair",
+    "host": "Curiosity Club",
+    "role": "Exhibit guide",
+    "description": "Lead groups through the exhibition and help presenters keep demonstrations on schedule.",
+    "requirements": "Read the supplied exhibit guide before your shift.",
+    "skills": [
+      "Science",
+      "Public speaking"
+    ],
+    "price": "Unpaid",
+    "schedule": "Apr 3, 2027 · 9 am–2 pm",
+    "venue": "Pune",
+    "duration": "5 hrs",
+    "paid": false
+  },
+  {
+    "id": "brief-1",
+    "kind": "gig",
+    "title": "Edit a college fest highlight reel",
+    "host": "Studio Grove",
+    "description": "Cut supplied footage into a captioned 60-second video and provide a vertical export.",
+    "price": "₹1,800",
+    "schedule": "4 days",
+    "category": "One-Time Tasks & Freelance Work",
+    "skills": [
+      "Video editing",
+      "Captions"
+    ],
+    "requirements": "Include relevant experience, your availability and an example of similar work."
+  },
+  {
+    "id": "brief-2",
+    "kind": "gig",
+    "title": "Build a sign-up page for a campus club",
+    "host": "Studio Grove",
+    "description": "Create a responsive page with an accessible registration form and a handover guide.",
+    "price": "₹3,000",
+    "schedule": "1 week",
+    "category": "Startup & Company Projects",
+    "skills": [
+      "React",
+      "Design"
+    ],
+    "requirements": "Include relevant experience, your availability and an example of similar work."
+  },
+  {
+    "id": "brief-3",
+    "kind": "gig",
+    "title": "Weekend registration assistant",
+    "host": "Studio Grove",
+    "description": "Manage check-ins for two weekend workshops and reconcile the attendee list.",
+    "price": "₹600 / shift",
+    "schedule": "Two Saturdays",
+    "category": "Part-Time & Flexible Jobs",
+    "skills": [
+      "Excel",
+      "Events"
+    ],
+    "requirements": "Include relevant experience, your availability and an example of similar work."
+  }
+]

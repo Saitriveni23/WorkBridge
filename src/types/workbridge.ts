@@ -18,7 +18,17 @@ export interface DeliverableItem {
   completed: boolean;
 }
 
+export type Decision = 'approved' | 'rejected';
+export type ApplicationStatus = 'pending' | Decision;
+export type Applicant = {
+  listingId:string; applicantId:string; name:string; college:string|null;
+  title:string; status:ApplicationStatus;
+};
+
 export interface Opportunity {
+  applicationStatus?: ApplicationStatus | null;
+  mine?: boolean;
+  applied?: boolean;
   id: string;
   title: string;
   category: OpportunityCategory;
@@ -74,6 +84,8 @@ export interface SkillPassportEntry {
 }
 
 export interface StudentService {
+  category: OpportunityCategory;
+  tutorId?: string;
   id: string;
   studentId: string;
   studentName: string;
