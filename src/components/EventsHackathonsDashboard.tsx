@@ -25,6 +25,7 @@ export function EventsHackathonsDashboard({
   onToggleVolunteerApply,
 }: EventsHackathonsDashboardProps) {
   const [tab, setTab] = useState<'hackathons' | 'volunteering'>('hackathons');
+  const [teamMatched, setTeamMatched] = useState(false);
 
   return (
     <div className="space-y-6 rounded-3xl border border-[#E6E2D8] bg-[#FBF9F5] p-6 sm:p-8 shadow-sm">
@@ -64,7 +65,28 @@ export function EventsHackathonsDashboard({
 
       {/* HACKATHONS TAB */}
       {tab === 'hackathons' && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-4">
+          {/* Team-Builder Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CBE6D6] bg-[#EBF7F0] p-4">
+            <div>
+              <p className="text-sm font-bold text-[#0F352B]">
+                🤝 Hackathon Team-Builder
+              </p>
+              <p className="text-xs text-[#3B5E4F]">
+                {teamMatched
+                  ? 'Matched! Team: Triveni (Frontend) + Aarav (Backend/AI) + Rohan (UI/UX)'
+                  : 'Auto-match with complementary skills (Frontend + Backend + UI/UX).'}
+              </p>
+            </div>
+            <button
+              onClick={() => setTeamMatched(!teamMatched)}
+              className="rounded-full bg-[#0F352B] px-4 py-1.5 text-xs font-semibold text-white"
+            >
+              {teamMatched ? '✓ Team Ready' : 'Find Teammates'}
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
           {hackathons.map((hack) => (
             <div
               key={hack.id}
@@ -128,6 +150,7 @@ export function EventsHackathonsDashboard({
               </div>
             </div>
           ))}
+          </div>
         </div>
       )}
 
@@ -189,6 +212,7 @@ export function EventsHackathonsDashboard({
               </div>
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>

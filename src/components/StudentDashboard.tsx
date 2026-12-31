@@ -75,9 +75,14 @@ export function StudentDashboard({
   const [srvDesc, setSrvDesc] = useState('');
   const [srvPricing, setSrvPricing] = useState('From ₹1,500');
   const [newSkill, setNewSkill] = useState('');
+  const [examShield, setExamShield] = useState(false);
+  const [scopeInput, setScopeInput] = useState('');
+  const [scopeAlert, setScopeAlert] = useState<string | null>(null);
+  const [passportCopied, setPassportCopied] = useState(false);
 
   const openOpportunities = opportunities
     .filter((o) => o.status === 'open')
+    .filter((o) => !examShield || o.estimatedHours <= 4)
     .filter(
       (o) =>
         !searchQuery.trim() ||
@@ -264,6 +269,18 @@ export function StudentDashboard({
                   <p className="text-[11px] text-emerald-700 font-medium">
                     ● Available ({student.availableDays.join(', ')})
                   </p>
+                  <button
+                    onClick={() => setExamShield(!examShield)}
+                    className={`mt-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
+                      examShield
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-[#F3F0EA] text-[#5D6B65]'
+                    }`}
+                  >
+                    {examShield
+                      ? '🛡️ Exam-Week Shield ON (≤4h tasks)'
+                      : 'Enable Exam-Week Shield'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -481,9 +498,41 @@ export function StudentDashboard({
             <div className="flex items-center gap-2 rounded-2xl border border-[#CBE6D6] bg-[#EBF7F0] p-3.5 text-xs text-[#0F352B]">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>
-                <strong>FairWork Protection Active:</strong> Agreed
-                deliverables, compensation, and deadlines are locked.
+                <strong>FairWork Protection & Escrow Active:</strong> Agreed
+                deliverables, milestone payouts, and deadlines are locked.
               </span>
+            </div>
+
+            {/* AI Scope-Creep Guard */}
+            <div className="rounded-2xl border border-[#E6E2D8] bg-white p-4 shadow-xs space-y-2">
+              <p className="text-xs font-bold text-[#18221E]">
+                🛡️ AI Scope-Creep Guard
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  placeholder='Paste employer request (e.g. "Can you also build a mobile app?")'
+                  value={scopeInput}
+                  onChange={(e) => setScopeInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-[#E6E2D8] px-3 py-1.5 text-xs"
+                />
+                <button
+                  onClick={() => {
+                    if (!scopeInput.trim()) return;
+                    setScopeAlert(
+                      '⚠️ Scope-Creep Detected: This request is outside the original deliverables. Suggested action: Request a ₹1,000 paid add-on milestone.'
+                    );
+                  }}
+                  className="rounded-full bg-[#0F352B] px-4 py-1.5 text-xs font-semibold text-white"
+                >
+                  Check Scope
+                </button>
+              </div>
+              {scopeAlert && (
+                <p className="rounded-xl bg-amber-50 p-2.5 text-xs font-medium text-amber-900">
+                  {scopeAlert}
+                </p>
+              )}
             </div>
 
             {myTasks.length === 0 ? (
@@ -559,9 +608,19 @@ export function StudentDashboard({
         {/* SKILL PASSPORT TAB */}
         {tab === 'passport' && (
           <div className="space-y-4">
-            <h2 className="text-xl font-bold text-[#18221E]">
-              Verified Skill Passport
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-[#18221E]">
+                Verified Skill Passport
+              </h2>
+              <button
+                onClick={() => setPassportCopied(true)}
+                className="rounded-full bg-[#0F352B] px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                {passportCopied
+                  ? '✓ Link Copied (workbridge.app/u/triveni)'
+                  : 'Share Public Passport'}
+              </button>
+            </div>
             <div className="grid gap-4 md:grid-cols-2">
               {passport.map((entry) => (
                 <div

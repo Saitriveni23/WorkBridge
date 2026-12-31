@@ -312,17 +312,30 @@ export function EmployerDashboard({
                   <label className="block text-xs font-semibold text-[#3B4742]">
                     Informal Requirement
                   </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setInformalPrompt(
-                        "I need someone who can manage my shop's Excel records for five days."
-                      )
-                    }
-                    className="text-xs font-semibold text-[#0F352B] hover:underline"
-                  >
-                    Try Demo Prompt
-                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInformalPrompt(
+                          "Voice Note: Need a student for 5 days to organize my shop's Excel billing records."
+                        )
+                      }
+                      className="text-xs font-semibold text-[#0F352B] hover:underline"
+                    >
+                      🎤 Voice / WhatsApp Note
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInformalPrompt(
+                          "I need someone who can manage my shop's Excel records for five days."
+                        )
+                      }
+                      className="text-xs font-semibold text-[#0F352B] hover:underline"
+                    >
+                      Try Demo Prompt
+                    </button>
+                  </div>
                 </div>
                 <textarea
                   rows={4}
