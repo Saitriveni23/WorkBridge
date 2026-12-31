@@ -212,7 +212,6 @@ export function EventsHackathonsDashboard({
               </div>
             </div>
           ))}
-          </div>
         </div>
       )}
     </div>
